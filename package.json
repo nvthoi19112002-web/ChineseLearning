@@ -1,0 +1,41 @@
+{
+  "name": "chinese-learning-gamified",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gamified Chinese learning web app with Firebase Realtime Database",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "serve": "node src/server.js",
+    "emulators": "node scripts/start-emulators.js",
+    "dev:full": "concurrently \"npm run emulators\" \"npm run dev\" \"npm run serve\"",
+    "import-data": "node scripts/importData.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "csv-parser": "^3.0.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "firebase": "^10.14.1",
+    "firebase-admin": "^12.6.0",
+    "framer-motion": "^11.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.18.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.19",
+    "firebase-tools": "^15.15.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.1",
+    "postcss": "^8.4.35",
+    "tailwindcss": "^3.4.4",
+    "vite": "^5.4.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
