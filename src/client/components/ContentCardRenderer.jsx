@@ -1,4 +1,5 @@
 import React from 'react';
+import { getAssetUrl } from '../config/assetConfig';
 
 /**
  * Chức năng: Render nội dung học tùy theo loại content
@@ -8,11 +9,25 @@ import React from 'react';
 function ContentCardRenderer({ content, side = 'front' }) {
   const type = content.type || 'vocab';
   const data = content.content_data || {};
+  const lang = content.lang || 'zh';
 
   const safeString = (value, fallback = 'Chưa có dữ liệu') => {
     if (value === undefined || value === null) return fallback;
     return String(value);
   };
+
+  const getLangLabel = () => {
+    if (lang === 'ja') return 'Tiếng Nhật';
+    return 'Hán Ngữ';
+  };
+
+  const getPhoneticLabel = () => {
+    if (lang === 'ja') return 'Cách đọc';
+    return 'Phiên âm';
+  };
+
+  const level = content.level || content.hskLevel || 1;
+  const levelPrefix = lang === 'zh' ? 'HSK' : 'Level';
 
   const strokes = Array.isArray(data.strokes) ? data.strokes : [];
   const radicals = Array.isArray(data.radicals)
@@ -20,7 +35,7 @@ function ContentCardRenderer({ content, side = 'front' }) {
     : data.radical
     ? [data.radical]
     : [];
-  const audioUrl = safeString(data.audio_url || data.audioUrl || '');
+  const audioUrl = getAssetUrl(safeString(data.audio_url || data.audioUrl || ''), 'audio');
   const grammarPoint = safeString(data.grammar_point || data.grammarPoint || 'Chưa có giải thích ngữ pháp.');
   const translation = safeString(data.translation || data.meaning || content.meaning || 'Chưa có dịch.');
   const example = safeString(content.example || data.example || 'Chưa có ví dụ.');
@@ -29,8 +44,9 @@ function ContentCardRenderer({ content, side = 'front' }) {
     if (side === 'front') {
       return (
         <>
-          <p className="text-sm uppercase tracking-[0.35em] text-emerald-400">Hán Tự</p>
-          <h3 className="mt-4 text-4xl font-black text-white">{safeString(content.term, 'Hán tự')}</h3>
+          <p className="text-sm uppercase tracking-[0.35em] text-emerald-400">{lang === 'ja' ? 'Kanji' : 'Hán Tự'} ({levelPrefix} {level})</p>
+          <h3 className="mt-4 text-4xl font-black text-white">{safeString(content.term, 'Ký tự')}</h3>
+          <p className="mt-2 text-xl text-slate-400">[{safeString(content.pinyin, '...')}]</p>
           <p className="mt-4 text-slate-300">Bộ thủ: {radicals.join(', ') || 'Không rõ'}</p>
           <div className="mt-6 rounded-3xl bg-slate-900/90 p-4 text-slate-300">
             <p className="text-sm uppercase text-slate-500">Nét bút</p>
@@ -61,10 +77,10 @@ function ContentCardRenderer({ content, side = 'front' }) {
     if (side === 'front') {
       return (
         <>
-          <p className="text-sm uppercase tracking-[0.35em] text-emerald-400">Từ vựng</p>
+          <p className="text-sm uppercase tracking-[0.35em] text-emerald-400">{lang === 'ja' ? 'Từ vựng' : 'Từ vựng'} ({levelPrefix} {level})</p>
           <h3 className="mt-4 text-3xl font-bold text-white">{safeString(content.term, 'Từ mới')}</h3>
-          <p className="mt-3 text-slate-300">Phiên âm: {safeString(content.pinyin, '...')}</p>
-          <p className="mt-4 text-slate-300">{translation}</p>
+          <p className="mt-3 text-xl text-slate-300">[{safeString(content.pinyin, '...')}]</p>
+          <p className="mt-4 text-emerald-300 font-medium">{safeString(content.vietnameseMeaning || translation, '...')}</p>
         </>
       );
     }
@@ -91,9 +107,10 @@ function ContentCardRenderer({ content, side = 'front' }) {
     if (side === 'front') {
       return (
         <>
-          <p className="text-sm uppercase tracking-[0.35em] text-emerald-400">Câu</p>
+          <p className="text-sm uppercase tracking-[0.35em] text-emerald-400">Câu ({levelPrefix} {level})</p>
           <h3 className="mt-4 text-2xl font-bold text-white">{safeString(content.sentence || content.term, 'Câu mẫu')}</h3>
-          <p className="mt-4 text-slate-300">Dịch: {translation}</p>
+          <p className="mt-2 text-lg text-slate-400">[{safeString(content.pinyin, '...')}]</p>
+          <p className="mt-4 text-emerald-300 font-medium">Dịch: {safeString(content.vietnameseMeaning || translation, '...')}</p>
         </>
       );
     }

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import { getAssetUrl } from '../config/assetConfig';
 
 /**
  * Chức năng: Component QuizArena để học tập và kiếm thưởng từ learning_content
@@ -8,6 +11,7 @@ import { useAuth } from '../context/AuthContext';
  */
 function QuizArena() {
   const { authFetch, user } = useAuth();
+  const navigate = useNavigate();
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [totalXP, setTotalXP] = useState(0);
@@ -17,6 +21,7 @@ function QuizArena() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [difficulty, setDifficulty] = useState('medium');
+  const [rewardPop, setRewardPop] = useState(null);
 
   useEffect(() => {
     loadQuiz();
@@ -31,8 +36,7 @@ function QuizArena() {
     try {
       setLoading(true);
       setError(null);
-      // For now, use existing quiz endpoint. Later we can add generateQuiz API
-      const response = await authFetch('/api/quiz');
+      const response = await authFetch(`/api/quiz?difficulty=${difficulty}`);
       const data = await response.json();
       setQuestions(data.questions || []);
       setCurrentIndex(0);
@@ -65,6 +69,8 @@ function QuizArena() {
         setTotalXP(prev => prev + reward.xp);
         setTotalCoins(prev => prev + reward.coins);
         setFlashState('correct');
+        setRewardPop(reward);
+        setTimeout(() => setRewardPop(null), 1000);
       } else {
         setFlashState('error');
       }
@@ -221,7 +227,22 @@ function QuizArena() {
         </div>
 
         {/* Question */}
-        <div className="bg-slate-900/90 rounded-3xl p-8 mb-8">
+        <div className="bg-slate-900/90 rounded-3xl p-8 mb-8 relative">
+          <AnimatePresence>
+            {rewardPop && (
+              <motion.div
+                initial={{ opacity: 0, y: 0 }}
+                animate={{ opacity: 1, y: -50 }}
+                exit={{ opacity: 0 }}
+                className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+              >
+                <div className="flex flex-col items-center gap-2 bg-slate-950/80 p-4 rounded-2xl shadow-2xl">
+                  <span className="text-2xl font-black text-emerald-400">+{rewardPop.xp} XP</span>
+                  <span className="text-2xl font-black text-amber-400">+{rewardPop.coins} 🪙</span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {renderQuestionUI(current)}
         </div>
 
@@ -254,28 +275,51 @@ function QuizArena() {
         )}
 
         {/* Finished */}
-        {finished && (
-          <div className="bg-slate-900/90 rounded-3xl p-8 text-center">
-            <h2 className="text-2xl font-bold text-white mb-4">Hoàn thành Đấu Trường!</h2>
-            <p className="text-slate-400 mb-6">
-              Bạn đã vượt qua {questions.length} câu hỏi và kiếm được {totalXP} XP cùng {totalCoins} vàng.
-            </p>
-            <div className="flex gap-4 justify-center">
-              <button
-                onClick={() => loadQuiz()}
-                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-3 rounded-3xl font-semibold transition"
-              >
-                Chơi lại
-              </button>
-              <button
-                onClick={() => window.history.back()}
-                className="bg-slate-700 hover:bg-slate-600 text-slate-200 px-6 py-3 rounded-3xl font-semibold transition"
-              >
-                Về Dashboard
-              </button>
-            </div>
-          </div>
-        )}
+        <AnimatePresence>
+          {finished && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm"
+            >
+              <div className="bg-slate-900 border border-slate-700 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl">
+                <div className="mb-6 flex justify-center">
+                  <div className="h-20 w-20 bg-emerald-500 rounded-full flex items-center justify-center text-4xl shadow-lg shadow-emerald-900/20">
+                    🏆
+                  </div>
+                </div>
+                <h2 className="text-3xl font-black text-white mb-2">CHIẾN THẮNG!</h2>
+                <p className="text-slate-400 mb-8">Bạn đã hoàn thành đấu trường vượt ải xuất sắc.</p>
+                
+                <div className="grid grid-cols-2 gap-4 mb-8">
+                  <div className="bg-slate-950/50 p-4 rounded-2xl border border-slate-800">
+                    <p className="text-xs uppercase text-slate-500 mb-1">XP Nhận được</p>
+                    <p className="text-2xl font-bold text-emerald-400">+{totalXP}</p>
+                  </div>
+                  <div className="bg-slate-950/50 p-4 rounded-2xl border border-slate-800">
+                    <p className="text-xs uppercase text-slate-500 mb-1">Vàng Nhận được</p>
+                    <p className="text-2xl font-bold text-amber-400">+{totalCoins}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => loadQuiz()}
+                    className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-4 rounded-2xl font-bold transition shadow-lg shadow-emerald-900/20"
+                  >
+                    THỬ THÁCH TIẾP
+                  </button>
+                  <button
+                    onClick={() => navigate('/')}
+                    className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 py-4 rounded-2xl font-bold transition"
+                  >
+                    VỀ DASHBOARD
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

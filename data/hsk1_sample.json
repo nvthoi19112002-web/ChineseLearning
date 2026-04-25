@@ -1,0 +1,115 @@
+[
+  {
+    "term": "我",
+    "type": "hanzi",
+    "pinyin": "wǒ",
+    "vietnameseMeaning": "Tôi, ta, mình",
+    "hskLevel": 1,
+    "content_data": {
+      "strokes": ["撇", "横", "竖钩", "提", "斜钩", "撇", "点"],
+      "radicals": ["戈"],
+      "meaning": "I, me"
+    }
+  },
+  {
+    "term": "你好",
+    "type": "vocab",
+    "pinyin": "nǐ hǎo",
+    "vietnameseMeaning": "Chào bạn",
+    "hskLevel": 1,
+    "content_data": {
+      "audio_url": "audio/ni_hao.mp3",
+      "meaning": "hello, hi"
+    }
+  },
+  {
+    "term": "谢谢",
+    "type": "vocab",
+    "pinyin": "xiè xie",
+    "vietnameseMeaning": "Cảm ơn",
+    "hskLevel": 1,
+    "content_data": {
+      "audio_url": "audio/xie_xie.mp3",
+      "meaning": "thank you"
+    }
+  },
+  {
+    "term": "中国",
+    "type": "vocab",
+    "pinyin": "Zhōng guó",
+    "vietnameseMeaning": "Trung Quốc",
+    "hskLevel": 1,
+    "content_data": {
+      "audio_url": "audio/zhong_guo.mp3",
+      "meaning": "China"
+    }
+  },
+  {
+    "term": "老师",
+    "type": "vocab",
+    "pinyin": "lǎo shī",
+    "vietnameseMeaning": "Thầy giáo, cô giáo",
+    "hskLevel": 1,
+    "content_data": {
+      "audio_url": "audio/lao_shi.mp3",
+      "meaning": "teacher"
+    }
+  },
+  {
+    "term": "学生",
+    "type": "vocab",
+    "pinyin": "xué sheng",
+    "vietnameseMeaning": "Học sinh, sinh viên",
+    "hskLevel": 1,
+    "content_data": {
+      "audio_url": "audio/xue_sheng.mp3",
+      "meaning": "student"
+    }
+  },
+  {
+    "term": "你是哪国人？",
+    "type": "sentence",
+    "pinyin": "Nǐ shì nǎ guó rén?",
+    "vietnameseMeaning": "Bạn là người nước nào?",
+    "hskLevel": 1,
+    "content_data": {
+      "translation": "What is your nationality?",
+      "grammar_point": "Cấu trúc câu hỏi với 哪 (nǎ)"
+    }
+  },
+  {
+    "term": "我学习汉语。",
+    "type": "sentence",
+    "pinyin": "Wǒ xué xí Hàn yǔ.",
+    "vietnameseMeaning": "Tôi học tiếng Hán.",
+    "hskLevel": 1,
+    "content_data": {
+      "translation": "I study Chinese.",
+      "grammar_point": "Chủ ngữ + Động từ + Tân ngữ"
+    }
+  },
+  {
+    "term": "一",
+    "type": "hanzi",
+    "pinyin": "yī",
+    "vietnameseMeaning": "Số một",
+    "hskLevel": 1,
+    "content_data": {
+      "strokes": ["横"],
+      "radicals": ["一"],
+      "meaning": "one"
+    }
+  },
+  {
+    "term": "人",
+    "type": "hanzi",
+    "pinyin": "rén",
+    "vietnameseMeaning": "Người",
+    "hskLevel": 1,
+    "content_data": {
+      "strokes": ["撇", "捺"],
+      "radicals": ["人"],
+      "meaning": "person"
+    }
+  }
+]

@@ -28,9 +28,10 @@ exports.getUser = async (req, res) => {
       user = await userModel.createOrUpdate(uid, {
         xp: 0,
         level: 1,
+        activeLang: 'zh',
+        learningProgress: { zh: { level: 1, xp: 0 } },
         coins: 0,
-        inventory: {},
-        completedLessons: {},
+        inventory: { characters: [], items: [] },
         lastActiveAt: Date.now(),
       });
     }
@@ -40,90 +41,49 @@ exports.getUser = async (req, res) => {
   }
 };
 
+exports.updateUser = async (req, res) => {
+  try {
+    const uid = req.params.uid;
+    if (req.user.uid !== uid) return res.status(403).json({ error: 'Forbidden' });
+    const result = await userModel.createOrUpdate(uid, req.body);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update user' });
+  }
+};
+
+exports.getLeaderboard = async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 10;
+    const leaderboard = await gameService.getLeaderboard(limit);
+    res.json({ success: true, data: leaderboard });
+  } catch (error) {
+    console.error('Error fetching leaderboard:', error);
+    res.status(500).json({ success: false, error: 'Unable to load leaderboard.' });
+  }
+};
+
 exports.markContentLearned = async (req, res) => {
   try {
     const uid = req.user?.uid || DEFAULT_USER;
     const contentId = req.params.id;
     const content = await learningContentModel.getById(contentId);
     const type = content?.type || req.body.type || 'vocab';
-    const reward = await gameService.rewardLearning(uid, type);
+    const rewardData = await gameService.rewardLearning(uid, type);
     await gameService.addLearnedFlashcard(uid, contentId);
-    res.json({ success: true, contentId, reward });
+    res.json({ success: true, contentId, reward: rewardData });
   } catch (error) {
     res.status(500).json({ error: 'Unable to mark content as learned.' });
   }
 };
 
-exports.markFlashcardLearned = exports.markContentLearned;
-
 exports.getQuizQuestions = async (req, res) => {
   try {
-    const contents = await learningContentModel.getAll();
-    const list = Object.entries(contents).map(([id, item]) => ({ id, ...item }));
-    const shuffle = (array) => array.sort(() => 0.5 - Math.random());
-
-    const questions = shuffle(list)
-      .slice(0, 5)
-      .map((card) => {
-        const answer =
-          card.type === 'sentence'
-            ? card.content_data?.translation || card.meaning || card.content_data?.meaning || ''
-            : card.content_data?.meaning || card.meaning || '';
-
-        const prompt =
-          card.type === 'sentence'
-            ? card.sentence || card.content_data?.sentence || card.title || card.term || ''
-            : card.term || card.title || card.content_data?.term || '';
-
-        const distractors = shuffle(list.filter((candidate) => candidate.id !== card.id))
-          .slice(0, 3)
-          .map((candidate) =>
-            candidate.type === 'sentence'
-              ? candidate.content_data?.translation || candidate.meaning || candidate.content_data?.meaning || '...'
-              : candidate.content_data?.meaning || candidate.meaning || candidate.term || '...'
-          );
-
-        const choices = shuffle(Array.from(new Set([answer, ...distractors])).slice(0, 4));
-
-        return {
-          id: card.id,
-          prompt,
-          type: card.type,
-          pinyin: card.pinyin || '',
-          choices,
-          answer,
-        };
-      });
-
+    const uid = req.user?.uid || DEFAULT_USER;
+    const { difficulty = 'medium', lang } = req.query;
+    const questions = await gameService.generateQuiz(uid, lang, difficulty);
     res.json({ questions });
   } catch (error) {
     res.status(500).json({ error: 'Unable to load quiz questions.' });
-  }
-};
-
-exports.rewardUser = async (req, res) => {
-  try {
-    const uid = req.user?.uid || req.params.uid || DEFAULT_USER;
-    if (req.params.uid && req.user?.uid && req.params.uid !== req.user.uid) {
-      return res.status(403).json({ error: 'Forbidden user access' });
-    }
-
-    const { xp = 0, coins = 0, type } = req.body;
-    const result = {};
-
-    if (type) {
-      result.reward = await gameService.rewardLearning(uid, type);
-    } else {
-      if (Number(xp) > 0) {
-        result.xp = await gameService.addXP(uid, Number(xp));
-      }
-      if (Number(coins) > 0) {
-        result.coins = await gameService.addCoins(uid, Number(coins));
-      }
-    }
-
-    res.json({ success: true, ...result });
-  } catch (error) {
-    res.status(500).json({ error: 'Unable to reward user.' });
   }
 };

@@ -1,22 +1,27 @@
 const { db } = require('../services/firebaseService');
 
-const flashcardsRef = db.ref('flashcards');
+const flashcardsColl = db.collection('flashcards');
 
 exports.getAll = async () => {
-  const snapshot = await flashcardsRef.once('value');
-  return snapshot.val() || {};
+  const snapshot = await flashcardsColl.get();
+  const data = {};
+  snapshot.forEach(doc => {
+    data[doc.id] = doc.data();
+  });
+  return data;
 };
 
 exports.getById = async (id) => {
-  const snapshot = await flashcardsRef.child(id).once('value');
-  return snapshot.val();
+  const doc = await flashcardsColl.doc(id).get();
+  return doc.exists ? doc.data() : null;
 };
 
 exports.create = async (flashcard) => {
-  const newRef = flashcardsRef.push();
-  await newRef.set({
+  const docRef = flashcardsColl.doc();
+  const data = {
     ...flashcard,
     createdAt: flashcard.createdAt || Date.now(),
-  });
-  return { id: newRef.key, ...flashcard };
+  };
+  await docRef.set(data);
+  return { id: docRef.id, ...data };
 };

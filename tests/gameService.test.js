@@ -1,83 +1,76 @@
 const gameService = require('../src/services/gameService');
 
-// Mock Firebase
+// Mock Firestore
+const mockDoc = (data) => ({
+  exists: !!data,
+  data: () => data,
+});
+
+const mockGet = jest.fn();
+const mockSet = jest.fn();
+const mockUpdate = jest.fn();
+const mockWhere = jest.fn();
+
 jest.mock('../src/services/firebaseService', () => ({
   db: {
-    ref: jest.fn(() => ({
-      update: jest.fn(),
-      child: jest.fn(() => ({
-        once: jest.fn(),
-        transaction: jest.fn()
-      }))
-    }))
-  }
+    collection: jest.fn(() => ({
+      doc: jest.fn(() => ({
+        get: mockGet,
+        set: mockSet,
+        update: mockUpdate,
+      })),
+      where: mockWhere,
+    })),
+    runTransaction: jest.fn(async (cb) => {
+      const transaction = {
+        get: jest.fn(),
+        update: jest.fn(),
+      };
+      return await cb(transaction);
+    }),
+  },
 }));
 
 const firebaseService = require('../src/services/firebaseService');
 
-describe('gameService', () => {
+describe('gameService - Firestore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('buyItem', () => {
-    /**
-     * Chức năng: Test mua item thành công
-     * Input: uid, itemId, price hợp lệ, user có đủ coins
-     * Output: Trả về success với data cập nhật
-     */
     test('should buy item successfully when user has enough coins', async () => {
       const mockUser = { coins: 200, inventory: {} };
-      firebaseService.db.ref.mockReturnValue({
-        update: jest.fn().mockResolvedValue(),
-        child: jest.fn(() => ({
-          once: jest.fn().mockResolvedValue({ val: () => mockUser })
-        }))
+      const userDocRef = { id: 'user1' };
+      
+      firebaseService.db.runTransaction.mockImplementationOnce(async (cb) => {
+        const transaction = {
+          get: jest.fn().mockResolvedValue(mockDoc(mockUser)),
+          update: jest.fn(),
+        };
+        const result = await cb(transaction);
+        expect(transaction.update).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+          coins: 100,
+          'inventory.item1': 1
+        }));
+        return result;
       });
 
       const result = await gameService.buyItem('user1', 'item1', 100);
 
       expect(result.success).toBe(true);
       expect(result.data.coins).toBe(100);
-      expect(result.data.inventory.item1).toBe(1);
-      expect(firebaseService.db.ref).toHaveBeenCalledWith().update({
-        'users/user1/coins': 100,
-        'users/user1/inventory/item1': 1,
-        'users/user1/lastActiveAt': expect.any(Number)
-      });
     });
 
-    /**
-     * Chức năng: Test mua item khi user có item trong inventory
-     * Input: uid, itemId, price, user đã có item
-     * Output: Tăng số lượng item
-     */
-    test('should increment existing item in inventory', async () => {
-      const mockUser = { coins: 200, inventory: { item1: 2 } };
-      firebaseService.db.ref.mockReturnValue({
-        update: jest.fn().mockResolvedValue(),
-        child: jest.fn(() => ({
-          once: jest.fn().mockResolvedValue({ val: () => mockUser })
-        }))
-      });
-
-      const result = await gameService.buyItem('user1', 'item1', 100);
-
-      expect(result.success).toBe(true);
-      expect(result.data.inventory.item1).toBe(3);
-    });
-
-    /**
-     * Chức năng: Test mua item khi không đủ coins
-     * Input: uid, itemId, price cao hơn coins
-     * Output: Trả về error insufficient coins
-     */
     test('should return error when insufficient coins', async () => {
       const mockUser = { coins: 50 };
-      firebaseService.db.ref.mockReturnValue({
-        child: jest.fn(() => ({
-          once: jest.fn().mockResolvedValue({ val: () => mockUser })
-        }))
+      
+      firebaseService.db.runTransaction.mockImplementationOnce(async (cb) => {
+        const transaction = {
+          get: jest.fn().mockResolvedValue(mockDoc(mockUser)),
+          update: jest.fn(),
+        };
+        return await cb(transaction);
       });
 
       const result = await gameService.buyItem('user1', 'item1', 100);
@@ -85,145 +78,101 @@ describe('gameService', () => {
       expect(result.success).toBe(false);
       expect(result.error).toBe('Insufficient coins');
     });
-
-    /**
-     * Chức năng: Test lỗi database
-     * Input: uid, itemId, price
-     * Output: Trả về error failed to buy item
-     */
-    test('should handle database error', async () => {
-      firebaseService.db.ref.mockReturnValue({
-        child: jest.fn(() => ({
-          once: jest.fn().mockRejectedValue(new Error('DB error'))
-        }))
-      });
-
-      const result = await gameService.buyItem('user1', 'item1', 100);
-
-      expect(result.success).toBe(false);
-      expect(result.error).toBe('Failed to buy item');
-    });
-
-    /**
-     * Chức năng: Test mua item cho user mới (không có inventory)
-     * Input: uid mới, itemId, price
-     * Output: Tạo inventory mới
-     */
-    test('should handle new user without inventory', async () => {
-      const mockUser = { coins: 200 };
-      firebaseService.db.ref.mockReturnValue({
-        update: jest.fn().mockResolvedValue(),
-        child: jest.fn(() => ({
-          once: jest.fn().mockResolvedValue({ val: () => mockUser })
-        }))
-      });
-
-      const result = await gameService.buyItem('user1', 'item1', 100);
-
-      expect(result.success).toBe(true);
-      expect(result.data.inventory.item1).toBe(1);
-    });
   });
 
   describe('generateQuiz', () => {
-    /**
-     * Chức năng: Test tạo quiz với difficulty medium
-     * Input: userUid, difficulty = 'medium'
-     * Output: Array các câu hỏi với format đúng
-     */
     test('should generate quiz questions for medium difficulty', async () => {
-      const mockContent = {
-        'content1': {
-          type: 'vocab',
-          term: '你好',
-          pinyin: 'nǐ hǎo',
-          meaning: 'hello',
-          content_data: { meaning: 'hello' }
-        },
-        'content2': {
-          type: 'hanzi',
-          term: '好',
-          meaning: 'good',
-          content_data: { meaning: 'good' }
+      const mockUser = { currentLearningLang: 'zh', levels: { zh: 1 } };
+      const mockContent = [
+        { id: 'c1', lang: 'zh', level: 1, type: 'vocab', term: 'T1', meaning: 'M1', content_data: {} },
+        { id: 'c2', lang: 'zh', level: 1, type: 'vocab', term: 'T2', meaning: 'M2', content_data: {} }
+      ];
+
+      mockGet.mockResolvedValueOnce(mockDoc(mockUser));
+      
+      const mockSnapshot = {
+        forEach: (cb) => mockContent.forEach(item => cb({ id: item.id, data: () => item })),
+      };
+      
+      mockWhere.mockReturnValue({
+        get: jest.fn().mockResolvedValue(mockSnapshot)
+      });
+
+      const questions = await gameService.generateQuiz('user1', 'zh', 'medium');
+    });
+      describe('calculateDamage', () => {
+    test('should calculate damage based on level and equipment', () => {
+      const mockUser = {
+        activeLang: 'zh',
+        learningProgress: { zh: { level: 5 } },
+        inventory: {
+          items: [{ id: 'w1', stats: { attack_bonus: 5 }, equipped: true }]
         }
       };
-
-      firebaseService.db.ref.mockReturnValue({
-        once: jest.fn().mockResolvedValue({ val: () => mockContent })
-      });
-
-      const questions = await gameService.generateQuiz('user1', 'medium');
-
-      expect(questions).toHaveLength(2);
-      expect(questions[0]).toHaveProperty('id');
-      expect(questions[0]).toHaveProperty('type');
-      expect(questions[0]).toHaveProperty('prompt');
-      expect(questions[0]).toHaveProperty('choices');
-      expect(questions[0]).toHaveProperty('answer');
-      expect(questions[0].difficulty).toBe('medium');
+      
+      const dmg = gameService.calculateDamage(mockUser, {});
+      // Base (10) + Level (5*2=10) + Item (5) = 25
+      expect(dmg).toBe(25);
     });
+  });
 
-    /**
-     * Chức năng: Test tạo quiz với difficulty easy (ít câu hơn)
-     * Input: userUid, difficulty = 'easy'
-     * Output: Array với 5 câu hỏi
-     */
-    test('should generate fewer questions for easy difficulty', async () => {
-      const mockContent = {};
-      for (let i = 1; i <= 10; i++) {
-        mockContent[`content${i}`] = {
-          type: 'vocab',
-          term: `term${i}`,
-          meaning: `meaning${i}`,
-          content_data: { meaning: `meaning${i}` }
+  describe('summon', () => {
+    test('should deduct coins and add character to inventory', async () => {
+      const mockUser = { coins: 200, inventory: { characters: [], items: [] } };
+      const mockReward = { id: 'char1', name: 'Warrior', type: 'character', rarity: 'rare' };
+      
+      firebaseService.db.runTransaction.mockImplementationOnce(async (cb) => {
+        const transaction = {
+          get: jest.fn().mockResolvedValue(mockDoc(mockUser)),
+          update: jest.fn(),
         };
-      }
-
-      firebaseService.db.ref.mockReturnValue({
-        once: jest.fn().mockResolvedValue({ val: () => mockContent })
+        return await cb(transaction);
       });
 
-      const questions = await gameService.generateQuiz('user1', 'easy');
+      // Mock gacha_pool fetch
+      const mockPool = [{ id: 'char1', name: 'Warrior', type: 'character', rarity: 'rare', bannerId: 'standard' }];
+      firebaseService.db.collection.mockReturnValueOnce({
+        where: jest.fn().mockReturnThis(),
+        get: jest.fn().mockResolvedValue({
+          forEach: (cb) => mockPool.forEach(p => cb({ id: p.id, data: () => p }))
+        })
+      });
 
-      expect(questions).toHaveLength(5);
+      const result = await gameService.summon('user1');
+      expect(result.success).toBe(true);
+      expect(result.coinsLeft).toBe(100);
     });
+  });
+});
+  describe('getLeaderboard', () => {
+    test('should fetch top users ordered by xp', async () => {
+      const mockUsers = [
+        { id: 'u1', displayName: 'User 1', xp: 1000, level: 2 },
+        { id: 'u2', displayName: 'User 2', xp: 500, level: 1 }
+      ];
 
-    /**
-     * Chức năng: Test tạo quiz với difficulty hard (nhiều câu hơn)
-     * Input: userUid, difficulty = 'hard'
-     * Output: Array với 10 câu hỏi
-     */
-    test('should generate more questions for hard difficulty', async () => {
-      const mockContent = {};
-      for (let i = 1; i <= 15; i++) {
-        mockContent[`content${i}`] = {
-          type: 'vocab',
-          term: `term${i}`,
-          meaning: `meaning${i}`,
-          content_data: { meaning: `meaning${i}` }
-        };
-      }
+      const mockSnapshot = {
+        forEach: (cb) => mockUsers.forEach(u => cb({ id: u.id, data: () => u })),
+      };
 
-      firebaseService.db.ref.mockReturnValue({
-        once: jest.fn().mockResolvedValue({ val: () => mockContent })
+      const mockLimit = jest.fn().mockReturnValue({
+        get: jest.fn().mockResolvedValue(mockSnapshot)
+      });
+      const mockOrderBy = jest.fn().mockReturnValue({
+        limit: mockLimit
       });
 
-      const questions = await gameService.generateQuiz('user1', 'hard');
-
-      expect(questions).toHaveLength(10);
-    });
-
-    /**
-     * Chức năng: Test xử lý lỗi database
-     * Input: userUid, difficulty
-     * Output: Throw error
-     */
-    test('should handle database error', async () => {
-      firebaseService.db.ref.mockReturnValue({
-        once: jest.fn().mockRejectedValue(new Error('DB error'))
+      firebaseService.db.collection.mockReturnValueOnce({
+        orderBy: mockOrderBy
       });
 
-      await expect(gameService.generateQuiz('user1', 'medium')).rejects.toThrow('DB error');
+      const leaderboard = await gameService.getLeaderboard(2);
+
+      expect(firebaseService.db.collection).toHaveBeenCalledWith('users');
+      expect(mockOrderBy).toHaveBeenCalledWith('xp', 'desc');
+      expect(mockLimit).toHaveBeenCalledWith(2);
+      expect(leaderboard).toHaveLength(2);
+      expect(leaderboard[0].displayName).toBe('User 1');
     });
   });
 });

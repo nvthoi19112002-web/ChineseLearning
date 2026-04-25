@@ -1,15 +1,28 @@
 const fs = require('fs');
 const path = require('path');
 const csvParser = require('csv-parser');
+require('dotenv').config();
+
+// Environment Switch: Emulator vs Production
+const useEmulator = process.env.NODE_ENV !== 'production' && process.env.FIRESTORE_EMULATOR_HOST;
+
+if (useEmulator) {
+  console.log('Import Script: Connecting to FIRESTORE EMULATOR mode');
+} else {
+  console.log('Import Script: Connecting to PRODUCTION mode');
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON && !process.env.FIREBASE_SERVICE_ACCOUNT_PATH && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    console.error('ERROR: Missing Firebase credentials for Production import.');
+    process.exit(1);
+  }
+}
+
 const { db } = require('../src/services/firebaseService');
 
 const USAGE = `Usage: node scripts/importData.js <path-to-file> [databasePath]
 
 Examples:
   node scripts/importData.js data/learning_content.json learning_content
-  node scripts/importData.js data/learning_content.csv learning_content
   node scripts/importData.js data/items.json items
-  node scripts/importData.js data/users.json users
 `;
 
 function parseJsonField(value) {
@@ -42,6 +55,8 @@ function normalizeRecord(item, databasePath) {
     return {
       xp: Number(item.xp || 0),
       level: Number(item.level || 1),
+      currentLearningLang: item.currentLearningLang || 'zh',
+      levels: item.levels || { zh: Number(item.hskLevel || 1), ja: 1 },
       coins: Number(item.coins || 0),
       inventory: item.inventory || item.items || {},
       completedLessons: item.completedLessons || {},
@@ -52,25 +67,17 @@ function normalizeRecord(item, databasePath) {
   if (databasePath === 'learning_content') {
     const contentData = parseJsonField(item.content_data || item.contentData || {});
     return {
+      lang: item.lang || contentData.lang || 'zh',
+      level: Number(item.level || contentData.level || item.hskLevel || 1),
       type: ['hanzi', 'vocab', 'sentence'].includes(item.type) ? item.type : 'vocab',
       title: item.title || item.term || item.sentence || contentData.title || '',
       term: item.term || contentData.term || '',
       sentence: item.sentence || contentData.sentence || '',
       pinyin: item.pinyin || contentData.pinyin || '',
       meaning: item.meaning || contentData.meaning || contentData.translation || '',
+      vietnameseMeaning: item.vietnameseMeaning || contentData.vietnameseMeaning || '',
       example: item.example || contentData.example || '',
       content_data: contentData,
-      tags: item.tags || (typeof item.tags === 'string' ? item.tags.split(',').map((tag) => tag.trim()) : []),
-      createdAt: timestamp,
-    };
-  }
-
-  if (databasePath === 'flashcards') {
-    return {
-      term: item.term || item.word || '',
-      pinyin: item.pinyin || '',
-      meaning: item.meaning || item.definition || '',
-      example: item.example || '',
       tags: item.tags || (typeof item.tags === 'string' ? item.tags.split(',').map((tag) => tag.trim()) : []),
       createdAt: timestamp,
     };
@@ -84,21 +91,48 @@ function normalizeRecord(item, databasePath) {
 
 async function importJson(filePath, databasePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  const records = JSON.parse(content);
-  if (!Array.isArray(records)) {
-    throw new Error('JSON import file must contain an array of objects.');
+  const data = JSON.parse(content);
+  
+  let records = [];
+  let fileLang = 'zh';
+
+  if (Array.isArray(data)) {
+    records = data;
+  } else if (data.items && Array.isArray(data.items)) {
+    records = data.items;
+    fileLang = data.lang || 'zh';
+  } else {
+    throw new Error('JSON import file format invalid. Must be array or { lang, items }.');
   }
 
-  const ref = db.ref(databasePath);
-  const updates = {};
-
-  records.forEach((item) => {
-    const id = item.id || ref.push().key;
-    updates[id] = normalizeRecord(item, databasePath);
+  const coll = db.collection(databasePath);
+  
+  // For idempotent check, we'll fetch existing records
+  const existingSnapshot = await coll.get();
+  const existingKeys = new Set();
+  existingSnapshot.forEach(doc => {
+    const d = doc.data();
+    existingKeys.add(`${d.term || d.name || ''}_${d.lang || 'zh'}_${d.type || ''}`);
   });
 
-  await ref.update(updates);
-  console.log(`Imported ${records.length} records into /${databasePath}`);
+  let importedCount = 0;
+
+  for (const item of records) {
+    if (!item.lang) item.lang = fileLang;
+    const compositeKey = `${item.term || item.name || ''}_${item.lang}_${item.type || ''}`;
+    
+    if (compositeKey && existingKeys.has(compositeKey)) {
+      console.log(`Skipping existing record: ${compositeKey}`);
+      continue;
+    }
+
+    const normalized = normalizeRecord(item, databasePath);
+    const docRef = item.id ? coll.doc(item.id) : coll.doc();
+    await docRef.set(normalized);
+    importedCount++;
+  }
+
+  console.log(`Imported ${importedCount} new records into collection: ${databasePath}`);
 }
 
 function importCsv(filePath, databasePath) {
@@ -116,14 +150,12 @@ function importCsv(filePath, databasePath) {
       })
       .on('end', async () => {
         try {
-          const ref = db.ref(databasePath);
-          const updates = {};
-          records.forEach((item) => {
-            const id = item.id || ref.push().key;
-            updates[id] = item;
-          });
-          await ref.update(updates);
-          console.log(`Imported ${records.length} records into /${databasePath}`);
+          const coll = db.collection(databasePath);
+          for (const item of records) {
+            const docRef = item.id ? coll.doc(item.id) : coll.doc();
+            await docRef.set(item);
+          }
+          console.log(`Imported ${records.length} records into collection: ${databasePath}`);
           resolve();
         } catch (error) {
           reject(error);

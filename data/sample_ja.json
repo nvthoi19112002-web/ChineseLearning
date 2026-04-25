@@ -1,0 +1,35 @@
+{
+  "lang": "ja",
+  "items": [
+    {
+      "term": "私",
+      "type": "hanzi",
+      "pinyin": "わたし (Watashi)",
+      "vietnameseMeaning": "Tôi",
+      "level": 1,
+      "content_data": {
+        "meaning": "I, me"
+      }
+    },
+    {
+      "term": "日本語",
+      "type": "vocab",
+      "pinyin": "にほんご (Nihongo)",
+      "vietnameseMeaning": "Tiếng Nhật",
+      "level": 1,
+      "content_data": {
+        "meaning": "Japanese language"
+      }
+    },
+    {
+      "term": "はじめまして。",
+      "type": "sentence",
+      "pinyin": "Hajimemashite",
+      "vietnameseMeaning": "Rất vui được gặp bạn.",
+      "level": 1,
+      "content_data": {
+        "translation": "Nice to meet you"
+      }
+    }
+  ]
+}

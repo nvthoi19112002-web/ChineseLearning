@@ -1,0 +1,25 @@
+{
+  "lang": "zh",
+  "items": [
+    {
+      "term": "学习",
+      "type": "vocab",
+      "pinyin": "xué xí",
+      "vietnameseMeaning": "Học tập",
+      "level": 1,
+      "content_data": {
+        "meaning": "to study, to learn"
+      }
+    },
+    {
+      "term": "今天天气很好。",
+      "type": "sentence",
+      "pinyin": "Jīn tiān tiān qì hěn hǎo.",
+      "vietnameseMeaning": "Hôm nay thời tiết rất tốt.",
+      "level": 1,
+      "content_data": {
+        "translation": "The weather is very good today."
+      }
+    }
+  ]
+}

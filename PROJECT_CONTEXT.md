@@ -9,80 +9,36 @@
 - Backend game service added with async `addXP`, `addCoins`, `updateInventory`, and `addLearnedFlashcard` operations.
 - Firebase data schema extended with `items` and enhanced `users` structure for coins and inventory.
 - Import script enhanced to support item JSON import into Firebase.
+- **Core loop and Asset management finalized**: Integrated Forge system, Profile dashboard, and GitHub-based asset loading.
+- **Educational RPG Migration**: Re-architected the app into an RPG platform. Users can now summon characters, equip gear, and use their language knowledge to battle monsters in the Combat Arena.
+- **Dynamic Multi-Language System**: Users can learn multiple languages simultaneously. Progress (XP/Level) is tracked independently for each language (`learningProgress` schema).
+- **Firestore Migration**: Migrated from Firebase Realtime Database to Cloud Firestore for better scalability and query capabilities.
 
-## Completed Gamification Features
-- Animated top-level dashboard with new title and five gameplay cards.
-- Added game-themed cards: `Cung Điện Từ Vựng`, `Đấu Trường Vượt Ải`, `Kho Báu Huyền Thoại`, `Tiệm Rèn Trang Bị`, and a progression card.
-- Implemented a smooth progress bar animation with a running avatar placeholder.
-- Added new `items` schema support and updated `users` schema with `coins` and `inventory`.
-- Updated `scripts/importData.js` to normalize and import item JSON data.
-- Added shop APIs: GET /api/shop/items and POST /api/shop/buy for purchasing items.
-- Implemented inventory management with coin deduction and item addition.
-- Added comprehensive unit tests with Jest for shop functionality, mocking Firebase Admin SDK.
-- Migrated frontend to Vite, removing CDN dependencies and enabling package-managed React, Tailwind, Framer Motion, and Firebase.
-- Added Firebase authentication support with login/register UI, protected routes, and backend token verification.
-- Established React Router navigation with `/login`, `/register`, and a protected dashboard at `/`.
-- Added a reusable `PrivateRoute` component to guard dashboard access and redirect unauthenticated users to `/login`.
-- Introduced `LoginPage.jsx` / `RegisterPage.jsx` wrappers for consistent auth route naming and seamless Tailwind login/register views.
-- Implemented `QuizArena` component at `/arena` route for gamified learning with type-specific UI (hanzi, vocab, sentence).
-- Added `generateQuiz(userUid, difficulty)` function in `gameService.js` to create randomized quiz questions from `learning_content`.
-- Enhanced game service with complete implementations of `addXP`, `addCoins`, `updateInventory`, and `addLearnedFlashcard` functions.
-- Added comprehensive unit tests for `generateQuiz` and `QuizArena` component with mocked Firebase and auth contexts.
+## Completed RPG Features
+- **Combat Arena**: Quiz-based battle system where correct answers deal damage to monsters based on character stats and language level.
+- **Gacha/Summon System**: Mechanism to summon new characters and items using earned coins, with rarity-based probabilities.
+- **RPG Inventory**: Dedicated screen to manage heroes and equipment, allowing users to "Equip" items for combat bonuses.
+- **Language Switcher**: Dynamic dropdown to switch the active learning language across the entire platform.
+- **Universal Game Data Importer**: New script to import learning content, monsters, and gacha pools for various languages.
 
-## New Content Features
-- Introduced polymorphic `learning_content` to support `hanzi`, `vocab`, and `sentence` item types.
-- Added `ContentCardRenderer.jsx` to render type-specific learning cards with Hán tự strokes, vocab audio support, and sentence grammar notes.
-- Backend now computes learning rewards by content type instead of a flat flashcard reward.
-- Content import now accepts nested `content_data` JSON objects for flexible structured lessons.
-
-## Long-term Goals
-- Học tập -> Cày vàng -> Rèn trang bị.
-- Xây dựng vòng chơi: flashcard learning -> quiz challenges -> thu thập vàng/mảnh -> rèn trang bị.
-- Tạo hệ thống nhiệm vụ, shop, và progression nhằm biến trải nghiệm thành một game cày cuốc.
+## Updated Data Schema (RPG Firestore)
+- `/users/{uid}`
+  - `activeLang`: string (e.g., "zh")
+  - `learningProgress`: object `{ zh: { level, xp }, ja: { level, xp } }`
+  - `inventory`: object `{ characters: [], items: [] }`
+  - `equipped`: object `{ characterId, weaponId, armorId }`
+  - `coins`: number
+- `/monsters/{docId}`
+  - `name`, `hp`, `attack`, `image_url`
+- `/gacha_pool/{docId}`
+  - `name`, `type` (character/item), `rarity`, `stats`, `bannerId`
+- `/learning_content/{docId}`
+  - `lang`, `level`, `type`, `term`, `pinyin`, `meaning`
 
 ## Next Steps
-- Expand quiz flows to use `learning_content` difficulty and unlock type-based rewards.
-- Harden Firebase Auth flows and add user profile persistence.
-- Build the frontend with Vite and serve `dist` from backend for production.
-- Add sample `learning_content` JSON seed and staging import scripts.
-- Improve learned state persistence for polymorphic content and separate type-based progress tracking.
-- Integrate QuizArena into dashboard navigation and add arena access from main gameplay cards.
-
-## Updated Data Schema
-- `/learning_content/{id}`
-  - `type`: string (`hanzi`, `vocab`, `sentence`)
-  - `title`: string
-  - `term`: string
-  - `sentence`: string
-  - `pinyin`: string
-  - `meaning`: string
-  - `example`: string
-  - `content_data`: object
-    - `strokes`: array
-    - `radicals`: array
-    - `audio_url`: string
-    - `translation`: string
-    - `grammar_point`: string
-    - `usage`: string
-  - `tags`: array
-  - `createdAt`: timestamp
-- `/items/{item_id}`
-  - `name`: string
-  - `type`: string (`weapon` or `armor`)
-  - `rarity`: string
-  - `price`: number
-  - `stats`: object
-    - `xp_bonus`: number
-    - `hp_bonus`: number
-  - `image_url`: string
-  - `createdAt`: timestamp
-- `/users/{uid}`
-  - `xp`: number
-  - `level`: number
-  - `coins`: number
-  - `inventory`: object `{ item_id: amount }`
-  - `completedLessons`: object
-  - `lastActiveAt`: timestamp
+- Implement **Combat Skills**: Special abilities that trigger on "Perfect" streaks.
+- Add **Evolution System**: Upgrade characters using duplicate shards.
+- Build **Guild System**: Group study and cooperative raids against powerful bosses.
 
 ## Known Issues/Technical Debt
 - Firebase service account credentials are expected to be configured externally.
@@ -91,5 +47,13 @@
 - Jest tests added for shop APIs and auth middleware may require PowerShell execution policy adjustment to run in Windows environment.
 - Frontend now uses Vite, but backend serves only built `dist` output in production mode; dev requires Vite dev server.
 - Firebase Auth configuration requires environment variables in Vite (`VITE_FIREBASE_*`) and proper Firebase Auth project setup.
-- **Firebase Emulators Setup**: Configured for local development with emulators. See `FIREBASE_SETUP.md` for complete setup instructions.
-- **Development Environment**: App now uses Firebase emulators by default (`VITE_USE_EMULATOR=true`) for seamless local development without real Firebase project setup.
+- **Firebase Project Configured**: App is now connected to the real Firebase project. Emulators have been disabled.
+- **Vite Proxy Issue**: Fixed `ECONNREFUSED` by changing proxy target from `localhost` to `127.0.0.1` and adding `changeOrigin: true` in `vite.config.js`. Ensure backend server is running on port 4000.
+- **Firebase Admin Credential Error**: Fixed `invalid-credential` error by handling `private_key` newline characters (`\n`) when parsing `FIREBASE_SERVICE_ACCOUNT_JSON` from environment variables.
+
+# PROJECT_RULES
+
+- All function need to be tested.
+- After each feature implemented, update the project context PROJECT_CONTEXT.md.
+- Update the project context with the new feature and its impact on the system.
+- Do not run any command.

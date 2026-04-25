@@ -1,6 +1,6 @@
 const { db } = require('../services/firebaseService');
 
-const itemsRef = db.ref('items');
+const itemsColl = db.collection('items');
 
 /**
  * Chức năng: Lấy tất cả items
@@ -8,8 +8,12 @@ const itemsRef = db.ref('items');
  * Output: Object chứa tất cả items
  */
 exports.getAll = async () => {
-  const snapshot = await itemsRef.once('value');
-  return snapshot.val() || {};
+  const snapshot = await itemsColl.get();
+  const data = {};
+  snapshot.forEach(doc => {
+    data[doc.id] = doc.data();
+  });
+  return data;
 };
 
 /**
@@ -18,8 +22,8 @@ exports.getAll = async () => {
  * Output: Item object hoặc null
  */
 exports.getById = async (itemId) => {
-  const snapshot = await itemsRef.child(itemId).once('value');
-  return snapshot.val();
+  const doc = await itemsColl.doc(itemId).get();
+  return doc.exists ? doc.data() : null;
 };
 
 /**
@@ -28,7 +32,7 @@ exports.getById = async (itemId) => {
  * Output: Object với id và dữ liệu item
  */
 exports.create = async (item) => {
-  const newRef = itemsRef.push();
+  const docRef = itemsColl.doc();
   const record = {
     name: item.name,
     type: item.type || 'weapon',
@@ -39,6 +43,6 @@ exports.create = async (item) => {
     createdAt: item.createdAt || Date.now(),
   };
 
-  await newRef.set(record);
-  return { id: newRef.key, ...record };
+  await docRef.set(record);
+  return { id: docRef.id, ...record };
 };

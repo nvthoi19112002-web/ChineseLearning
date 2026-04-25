@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import ContentCardRenderer from './ContentCardRenderer';
 import { useAuth } from '../context/AuthContext';
 
@@ -12,6 +13,7 @@ function Flashcard({ content, onLearned }) {
   const [learned, setLearned] = useState(Boolean(content.learned));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [rewardPop, setRewardPop] = useState(null);
   const { authFetch } = useAuth();
 
   const markAsLearned = async () => {
@@ -33,7 +35,11 @@ function Flashcard({ content, onLearned }) {
         throw new Error(payload.error || 'Không thể đồng bộ trạng thái.');
       }
 
-      onLearned?.(content.id, payload.reward || { xp: 0, coins: 0 });
+      const reward = payload.reward || { xp: 0, coins: 0 };
+      setRewardPop(reward);
+      setTimeout(() => setRewardPop(null), 2000);
+      
+      onLearned?.(content.id, reward);
     } catch (err) {
       setLearned(false);
       setError('Không thể lưu trạng thái học. Vui lòng thử lại.');
@@ -45,6 +51,22 @@ function Flashcard({ content, onLearned }) {
 
   return (
     <div className="group relative overflow-hidden rounded-3xl border border-slate-700 bg-slate-950/95 p-6 shadow-2xl shadow-slate-950/20 hover:shadow-emerald-500/10 transition-shadow duration-300">
+      <AnimatePresence>
+        {rewardPop && (
+          <motion.div
+            initial={{ opacity: 0, y: 0 }}
+            animate={{ opacity: 1, y: -50 }}
+            exit={{ opacity: 0 }}
+            className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+          >
+            <div className="flex flex-col items-center gap-2">
+              <span className="text-2xl font-black text-emerald-400">+{rewardPop.xp} XP</span>
+              <span className="text-2xl font-black text-amber-400">+{rewardPop.coins} 🪙</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div
         className="relative h-72 cursor-pointer"
         onClick={() => setFlipped((prev) => !prev)}
